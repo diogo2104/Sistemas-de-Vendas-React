@@ -1,36 +1,19 @@
 <?php
 
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/http.php';
+api_request(['POST']);
+$dados = api_json_body();
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-header('Content-Type: application/json; charset=utf-8');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode([
-        'erro' => 'Método não permitido.'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-$dados = json_decode(file_get_contents('php://input'), true);
-
-$nome = trim($dados['nome'] ?? '');
-$descricao = trim($dados['descricao'] ?? '');
+$nome = api_text($dados['nome'] ?? '');
+$descricao = api_text($dados['descricao'] ?? '');
 $categoria_id = $dados['categoria_id'] ?? null;
 $fornecedor_id = $dados['fornecedor_id'] ?? null;
 $quantidade = $dados['quantidade'] ?? 0;
 $quantidade_minima = $dados['quantidade_minima'] ?? 0;
 $preco_custo = $dados['preco_custo'] ?? null;
 $preco_venda = $dados['preco_venda'] ?? null;
-$imagem = trim($dados['imagem'] ?? '');
+$imagem = api_text($dados['imagem'] ?? '');
 $ativo = isset($dados['ativo']) ? (int) $dados['ativo'] : 1;
 
 if ($nome === '') {
@@ -64,6 +47,8 @@ if ($preco_custo === null || $preco_venda === null) {
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
+
+require_once __DIR__ . '/../config/database.php';
 
 try {
     $stmt = $pdo->prepare("
@@ -111,9 +96,5 @@ try {
         'id' => $pdo->lastInsertId()
     ], JSON_UNESCAPED_UNICODE);
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'erro' => 'Erro ao cadastrar produto',
-        'detalhes' => $e->getMessage()
-    ], JSON_UNESCAPED_UNICODE);
+    api_server_error('Erro ao cadastrar produto');
 }

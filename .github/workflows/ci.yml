@@ -40,3 +40,9 @@ jobs:
           coverage: none
       - name: Check PHP syntax
         run: find backend -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Verify database configuration errors
+        run: python3 backend/tests/database_config_test.py
+      - name: Verify sale input and aggregate quantities
+        run: php backend/tests/sale_validation_test.php
+      - name: Verify HTTP controls with local test server
+        run: python3 backend/tests/http_helper_test.py
