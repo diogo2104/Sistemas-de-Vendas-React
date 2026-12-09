@@ -5,61 +5,48 @@ api_request(['POST']);
 $dados = api_json_body();
 
 
-$cliente_id = $dados['cliente_id'] ?? null;
-$forma_pagamento_id = $dados['forma_pagamento_id'] ?? null;
-$tipo_pagamento = $dados['tipo_pagamento'] ?? 'avista';
-$desconto = $dados['desconto'] ?? 0;
-$acrescimo = $dados['acrescimo'] ?? 0;
+require_once __DIR__ . '/validation.php';
+
 $observacao = api_text($dados['observacao'] ?? '');
 $itens = $dados['itens'] ?? [];
 $vencimento = $dados['vencimento'] ?? null;
+$tipo_pagamento = $dados['tipo_pagamento'] ?? 'avista';
 
-if (!$cliente_id) {
-    http_response_code(400);
-    echo json_encode([
-        'erro' => 'Cliente é obrigatório.'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-if (empty($itens) || !is_array($itens)) {
-    http_response_code(400);
-    echo json_encode([
-        'erro' => 'A venda precisa ter pelo menos um item.'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
+try {
+    $cliente_id = sale_integer($dados['cliente_id'] ?? null, 1);
+    $forma_pagamento_id = isset($dados['forma_pagamento_id']) ? sale_integer($dados['forma_pagamento_id'], 1) : null;
+    $desconto = sale_amount($dados['desconto'] ?? 0);
+    $acrescimo = sale_amount($dados['acrescimo'] ?? 0);
+    $quantidades = sale_quantities($itens);
+    if (!in_array($tipo_pagamento, ['avista', 'aprazo'], true)) {
+        throw new InvalidArgumentException('Tipo de pagamento inválido.');
+    }
+    if ($tipo_pagamento === 'aprazo') {
+        if (!is_string($vencimento) || !preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $vencimento, $date)
+            || !checkdate((int) $date[2], (int) $date[3], (int) $date[1])) {
+            throw new InvalidArgumentException('Vencimento inválido.');
+        }
+    }
+} catch (InvalidArgumentException $e) {
+    api_error(400, $e->getMessage());
 }
 
 require_once __DIR__ . '/../config/database.php';
 
 try {
     $pdo->beginTransaction();
-
     $valor_total_itens = 0;
-
-    foreach ($itens as $item) {
-        $produto_id = $item['produto_id'] ?? null;
-        $quantidade = (int) ($item['quantidade'] ?? 0);
-
-        if (!$produto_id || $quantidade <= 0) {
-            throw new Exception('Item de venda inválido.');
-        }
-
-        $stmtProduto = $pdo->prepare("SELECT * FROM produtos WHERE id = :id LIMIT 1");
+    $produtos = [];
+    // Lock each product once, in stable ID order, and validate the aggregate quantity.
+    $stmtProduto = $pdo->prepare("SELECT * FROM produtos WHERE id = :id LIMIT 1 FOR UPDATE");
+    foreach ($quantidades as $produto_id => $quantidade) {
         $stmtProduto->execute([':id' => $produto_id]);
         $produto = $stmtProduto->fetch(PDO::FETCH_ASSOC);
-
-        if (!$produto) {
-            throw new Exception("Produto ID {$produto_id} não encontrado.");
+        if (!$produto || (int) $produto['quantidade'] < $quantidade) {
+            throw new DomainException('Produto indisponível ou estoque insuficiente.');
         }
-
-        if ((int)$produto['quantidade'] < $quantidade) {
-            throw new Exception("Estoque insuficiente para o produto {$produto['nome']}.");
-        }
-
-        $preco_unitario = (float) $produto['preco_venda'];
-        $subtotal = $preco_unitario * $quantidade;
-        $valor_total_itens += $subtotal;
+        $produtos[$produto_id] = $produto;
+        $valor_total_itens += sale_amount($produto['preco_venda']) * $quantidade;
     }
 
     $valor_total = $valor_total_itens - (float)$desconto + (float)$acrescimo;
@@ -104,9 +91,7 @@ try {
         $produto_id = $item['produto_id'] ?? null;
         $quantidade = (int) ($item['quantidade'] ?? 0);
 
-        $stmtProduto = $pdo->prepare("SELECT * FROM produtos WHERE id = :id LIMIT 1");
-        $stmtProduto->execute([':id' => $produto_id]);
-        $produto = $stmtProduto->fetch(PDO::FETCH_ASSOC);
+        $produto = $produtos[(int) $produto_id];
 
         $preco_unitario = (float) $produto['preco_venda'];
         $subtotal = $preco_unitario * $quantidade;
@@ -135,18 +120,19 @@ try {
             ':subtotal' => $subtotal
         ]);
 
-        $nova_quantidade = (int)$produto['quantidade'] - $quantidade;
-
         $stmtUpdateProduto = $pdo->prepare("
             UPDATE produtos
-            SET quantidade = :quantidade
-            WHERE id = :id
+            SET quantidade = quantidade - :quantidade
+            WHERE id = :id AND quantidade >= :minimo
         ");
-
         $stmtUpdateProduto->execute([
-            ':quantidade' => $nova_quantidade,
+            ':quantidade' => $quantidade,
+            ':minimo' => $quantidade,
             ':id' => $produto_id
         ]);
+        if ($stmtUpdateProduto->rowCount() !== 1) {
+            throw new DomainException('Estoque insuficiente.');
+        }
 
         $stmtMovimentacao = $pdo->prepare("
             INSERT INTO movimentacoes_estoque (
@@ -210,10 +196,13 @@ try {
         'valor_total' => $valor_total
     ], JSON_UNESCAPED_UNICODE);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
 
+    if ($e instanceof DomainException) {
+        api_error(409, $e->getMessage());
+    }
     api_server_error('Erro ao registrar venda');
 }

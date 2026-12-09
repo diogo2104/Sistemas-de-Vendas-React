@@ -19,15 +19,15 @@ require_once __DIR__ . '/../config/database.php';
 try {
     $pdo->beginTransaction();
 
-    $stmtVenda = $pdo->prepare("SELECT * FROM vendas WHERE id = :id LIMIT 1");
+    $stmtVenda = $pdo->prepare("SELECT * FROM vendas WHERE id = :id LIMIT 1 FOR UPDATE");
     $stmtVenda->execute([':id' => $id]);
     $venda = $stmtVenda->fetch(PDO::FETCH_ASSOC);
 
     if (!$venda) {
-        throw new Exception('Venda não encontrada.');
+        throw new DomainException('Venda não encontrada.');
     }
 
-    $stmtItens = $pdo->prepare("SELECT * FROM itens_venda WHERE venda_id = :venda_id");
+    $stmtItens = $pdo->prepare("SELECT * FROM itens_venda WHERE venda_id = :venda_id ORDER BY produto_id");
     $stmtItens->execute([':venda_id' => $id]);
     $itens = $stmtItens->fetchAll(PDO::FETCH_ASSOC);
 
@@ -35,21 +35,19 @@ try {
         $produto_id = $item['produto_id'];
         $quantidade = (int)$item['quantidade'];
 
-        $stmtProduto = $pdo->prepare("SELECT * FROM produtos WHERE id = :id LIMIT 1");
+        $stmtProduto = $pdo->prepare("SELECT * FROM produtos WHERE id = :id LIMIT 1 FOR UPDATE");
         $stmtProduto->execute([':id' => $produto_id]);
         $produto = $stmtProduto->fetch(PDO::FETCH_ASSOC);
 
         if ($produto) {
-            $nova_quantidade = (int)$produto['quantidade'] + $quantidade;
-
             $stmtUpdateProduto = $pdo->prepare("
                 UPDATE produtos
-                SET quantidade = :quantidade
+                SET quantidade = quantidade + :quantidade
                 WHERE id = :id
             ");
 
             $stmtUpdateProduto->execute([
-                ':quantidade' => $nova_quantidade,
+                ':quantidade' => $quantidade,
                 ':id' => $produto_id
             ]);
 
@@ -72,6 +70,8 @@ try {
                 ':quantidade' => $quantidade,
                 ':observacao' => "Estorno da venda #{$id}"
             ]);
+        } else {
+            throw new DomainException('Produto da venda indisponível para estorno.');
         }
     }
 
@@ -90,10 +90,13 @@ try {
         'mensagem' => 'Venda excluída e estoque reprocessado com sucesso.'
     ], JSON_UNESCAPED_UNICODE);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
 
+    if ($e instanceof DomainException) {
+        api_error(409, $e->getMessage());
+    }
     api_server_error('Erro ao excluir venda');
 }
