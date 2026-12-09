@@ -1,33 +1,16 @@
 <?php
 
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/http.php';
+api_request(['POST']);
+$dados = api_json_body();
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-header('Content-Type: application/json; charset=utf-8');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode([
-        'erro' => 'Método não permitido.'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-$dados = json_decode(file_get_contents('php://input'), true);
 
 $cliente_id = $dados['cliente_id'] ?? null;
 $forma_pagamento_id = $dados['forma_pagamento_id'] ?? null;
 $tipo_pagamento = $dados['tipo_pagamento'] ?? 'avista';
 $desconto = $dados['desconto'] ?? 0;
 $acrescimo = $dados['acrescimo'] ?? 0;
-$observacao = trim($dados['observacao'] ?? '');
+$observacao = api_text($dados['observacao'] ?? '');
 $itens = $dados['itens'] ?? [];
 $vencimento = $dados['vencimento'] ?? null;
 
@@ -46,6 +29,8 @@ if (empty($itens) || !is_array($itens)) {
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
+
+require_once __DIR__ . '/../config/database.php';
 
 try {
     $pdo->beginTransaction();
@@ -230,9 +215,5 @@ try {
         $pdo->rollBack();
     }
 
-    http_response_code(500);
-    echo json_encode([
-        'erro' => 'Erro ao registrar venda',
-        'detalhes' => $e->getMessage()
-    ], JSON_UNESCAPED_UNICODE);
+    api_server_error('Erro ao registrar venda');
 }
