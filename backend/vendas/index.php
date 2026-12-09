@@ -1,9 +1,10 @@
 <?php
 
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/http.php';
+api_request(['GET']);
 
-header('Access-Control-Allow-Origin: *');
-header('Content-Type: application/json; charset=utf-8');
+
+require_once __DIR__ . '/../config/database.php';
 
 try {
     $sql = "
@@ -22,9 +23,5 @@ try {
 
     echo json_encode($vendas, JSON_UNESCAPED_UNICODE);
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'erro' => 'Erro ao buscar vendas',
-        'detalhes' => $e->getMessage()
-    ], JSON_UNESCAPED_UNICODE);
+    api_server_error('Erro ao buscar vendas');
 }
