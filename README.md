@@ -21,6 +21,14 @@ Abra o endereço exibido no terminal. Para gerar a build: `npm run build`.
 - `frontend/`: interface web e componentes React.
 - `backend/`: endpoints PHP para categorias, clientes, fornecedores, produtos, vendas, dashboard e relatórios; conexão PDO/MySQL em `backend/config/database.php`.
 
+## Configuração de desenvolvimento
+
+O frontend da branch principal utiliza `http://localhost/backend` em `frontend/src/app/services/api.ts`. Sirva o diretório PHP nesse caminho ou ajuste a configuração local de desenvolvimento. O backend da branch principal utiliza PDO MySQL; revise a configuração em `backend/config/database.php` apenas com uma conta e base descartáveis. A configuração atual não é adequada para exposição pública.
+
+O [PR #1](https://github.com/diogo2104/Sistemas-de-Vendas-React/pull/1) propõe variáveis `DB_*`, origens permitidas e URL pública configurável no frontend. Essas opções pertencem à revisão e não devem ser confundidas com a versão principal. Os arquivos de relatórios PHP ainda não implementam consultas completas.
+
+[Arquitetura e critérios de validação](docs/architecture-overview.md)
+
 ## Estado e próximos passos
 Projeto de portfólio em desenvolvimento. O backend contém endpoints e operações com MySQL, mas a integração completa com o frontend e os controles de acesso ainda precisam ser validados. Configure uma base de testes e uma conta de banco com privilégios mínimos; não publique credenciais reais. O workflow de CI verifica a build do frontend e a sintaxe PHP; não substitui testes de integração nem homologação comercial.
 
@@ -38,11 +46,12 @@ Para executar verificações locais, a partir da raiz, com PHP CLI 8.3+ e Python
 
 ```sh
 php backend/tests/sale_validation_test.php
+php backend/vendas/money_test.php
 python3 backend/tests/http_helper_test.py
 python3 backend/tests/database_config_test.py
 ```
 
-A validação de vendas agrega as quantidades de itens repetidos por produto, bloqueia os registros em ordem de identificador na transação e verifica o saldo antes da baixa. O estorno bloqueia a venda e os produtos antes de devolver as quantidades. Esses controles pressupõem tabelas transacionais InnoDB e precisam ser testados com a estrutura MySQL real.
+A revisão limita JSON a 1 MiB e 64 níveis, calcula valores em centavos e impede a exclusão de vendas com recebíveis não pendentes. A validação de vendas agrega as quantidades de itens repetidos por produto, bloqueia os registros em ordem de identificador na transação e verifica o saldo antes da baixa. O estorno bloqueia a venda e os produtos antes de devolver as quantidades. Esses controles pressupõem tabelas transacionais InnoDB e precisam ser testados com a estrutura MySQL real.
 
 **Limites e homologação:** CORS não substitui autenticação nem autorização. Não exponha o backend publicamente com dados reais até implementar e testar esses controles. Os endpoints em `backend/relatorios/` estão vazios; não representam relatórios persistentes prontos. A integração com MySQL, concorrência, estorno de contas pagas, precisão monetária, migrações, validação integral de cadastros, integração frontend/backend e execução remota da CI continuam pendentes de homologação. Os testes locais de validação e do helper HTTP não provam o funcionamento de todos os endpoints com banco.
 
