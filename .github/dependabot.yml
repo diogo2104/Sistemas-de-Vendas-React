@@ -13,6 +13,23 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+    groups:
+      radix-components:
+        applies-to: version-updates
+        patterns: ["@radix-ui/*"]
+        update-types: ["minor","patch"]
+      mui-components:
+        applies-to: version-updates
+        patterns: ["@mui/*"]
+        update-types: ["minor","patch"]
+      tailwind-toolchain:
+        applies-to: version-updates
+        patterns: ["tailwindcss","@tailwindcss/*"]
+        update-types: ["minor","patch"]
+      vite-toolchain:
+        applies-to: version-updates
+        patterns: ["vite","@vitejs/*"]
+        update-types: ["patch"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
