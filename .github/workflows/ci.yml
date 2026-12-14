@@ -46,3 +46,5 @@ jobs:
         run: php backend/tests/sale_validation_test.php
       - name: Verify HTTP controls with local test server
         run: python3 backend/tests/http_helper_test.py
+      - name: Verify exact money calculations
+        run: php backend/vendas/money_test.php

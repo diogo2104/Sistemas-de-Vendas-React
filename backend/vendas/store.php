@@ -6,6 +6,7 @@ $dados = api_json_body();
 
 
 require_once __DIR__ . '/validation.php';
+require_once __DIR__ . '/money.php';
 
 $observacao = api_text($dados['observacao'] ?? '');
 $itens = $dados['itens'] ?? [];
@@ -15,8 +16,8 @@ $tipo_pagamento = $dados['tipo_pagamento'] ?? 'avista';
 try {
     $cliente_id = sale_integer($dados['cliente_id'] ?? null, 1);
     $forma_pagamento_id = isset($dados['forma_pagamento_id']) ? sale_integer($dados['forma_pagamento_id'], 1) : null;
-    $desconto = sale_amount($dados['desconto'] ?? 0);
-    $acrescimo = sale_amount($dados['acrescimo'] ?? 0);
+    $desconto = sale_cents($dados['desconto'] ?? 0);
+    $acrescimo = sale_cents($dados['acrescimo'] ?? 0);
     $quantidades = sale_quantities($itens);
     if (!in_array($tipo_pagamento, ['avista', 'aprazo'], true)) {
         throw new InvalidArgumentException('Tipo de pagamento inválido.');
@@ -46,14 +47,10 @@ try {
             throw new DomainException('Produto indisponível ou estoque insuficiente.');
         }
         $produtos[$produto_id] = $produto;
-        $valor_total_itens += sale_amount($produto['preco_venda']) * $quantidade;
+        $valor_total_itens = sale_checked_cents($valor_total_itens + sale_line_cents(sale_cents($produto['preco_venda']), $quantidade));
     }
 
-    $valor_total = $valor_total_itens - (float)$desconto + (float)$acrescimo;
-
-    if ($valor_total < 0) {
-        $valor_total = 0;
-    }
+    $valor_total = sale_total_cents($valor_total_itens, $desconto, $acrescimo);
 
     $stmtVenda = $pdo->prepare("
         INSERT INTO vendas (
@@ -78,9 +75,9 @@ try {
     $stmtVenda->execute([
         ':cliente_id' => $cliente_id,
         ':forma_pagamento_id' => $forma_pagamento_id,
-        ':valor_total' => $valor_total,
-        ':desconto' => $desconto,
-        ':acrescimo' => $acrescimo,
+        ':valor_total' => sale_decimal($valor_total),
+        ':desconto' => sale_decimal($desconto),
+        ':acrescimo' => sale_decimal($acrescimo),
         ':tipo_pagamento' => $tipo_pagamento,
         ':observacao' => $observacao !== '' ? $observacao : null
     ]);
@@ -93,8 +90,8 @@ try {
 
         $produto = $produtos[(int) $produto_id];
 
-        $preco_unitario = (float) $produto['preco_venda'];
-        $subtotal = $preco_unitario * $quantidade;
+        $preco_unitario = sale_cents($produto['preco_venda']);
+        $subtotal = sale_line_cents($preco_unitario, $quantidade);
 
         $stmtItem = $pdo->prepare("
             INSERT INTO itens_venda (
@@ -116,8 +113,8 @@ try {
             ':venda_id' => $venda_id,
             ':produto_id' => $produto_id,
             ':quantidade' => $quantidade,
-            ':preco_unitario' => $preco_unitario,
-            ':subtotal' => $subtotal
+            ':preco_unitario' => sale_decimal($preco_unitario),
+            ':subtotal' => sale_decimal($subtotal)
         ]);
 
         $stmtUpdateProduto = $pdo->prepare("
@@ -182,7 +179,7 @@ try {
             ':venda_id' => $venda_id,
             ':cliente_id' => $cliente_id,
             ':descricao' => "Venda a prazo #{$venda_id}",
-            ':valor' => $valor_total,
+            ':valor' => sale_decimal($valor_total),
             ':vencimento' => $vencimento
         ]);
     }
@@ -193,7 +190,7 @@ try {
     echo json_encode([
         'mensagem' => 'Venda registrada com sucesso.',
         'venda_id' => $venda_id,
-        'valor_total' => $valor_total
+        'valor_total' => $valor_total / 100
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
@@ -203,6 +200,9 @@ try {
 
     if ($e instanceof DomainException) {
         api_error(409, $e->getMessage());
+    }
+    if ($e instanceof InvalidArgumentException) {
+        api_error(400, $e->getMessage());
     }
     api_server_error('Erro ao registrar venda');
 }
