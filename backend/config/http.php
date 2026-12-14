@@ -1,5 +1,7 @@
 <?php
 
+const API_MAX_JSON_BYTES = 1048576;
+
 function api_error(int $status, string $message): void
 {
     http_response_code($status);
@@ -44,12 +46,20 @@ function api_json_body(): array
     if ($type !== 'application/json') {
         api_error(415, 'Envie um objeto JSON.');
     }
-    $raw = file_get_contents('php://input');
+    // Bound the read even when Content-Length is absent or inaccurate.
+    $length = $_SERVER['CONTENT_LENGTH'] ?? '';
+    if (is_numeric($length) && (float) $length > API_MAX_JSON_BYTES) {
+        api_error(413, 'Requisição muito grande.');
+    }
+    $raw = file_get_contents('php://input', false, null, 0, API_MAX_JSON_BYTES + 1);
+    if ($raw !== false && strlen($raw) > API_MAX_JSON_BYTES) {
+        api_error(413, 'Requisição muito grande.');
+    }
     if ($raw === false || !str_starts_with(ltrim($raw), '{')) {
         api_error(400, 'JSON inválido.');
     }
     try {
-        $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        $data = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
     } catch (JsonException $e) {
         api_error(400, 'JSON inválido.');
     }

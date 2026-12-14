@@ -61,6 +61,8 @@ def run():
                 ("POST", b'{}', "https://unapproved.example", "application/json", None, 403),
                 ("GET", None, ORIGIN, "application/json", None, 405),
                 ("POST", b'{}', ORIGIN, "text/plain", None, 415),
+                ("POST", b'{"id":1,"text":"' + b'a' * 1048576 + b'"}', ORIGIN, "application/json", None, 413),
+                ("POST", b'{"id":1,"nested":' + b'[' * 70 + b'0' + b']' * 70 + b'}', ORIGIN, "application/json", None, 400),
                 ("POST", b'{', ORIGIN, "application/json", None, 400),
                 ("POST", b'[]', ORIGIN, "application/json", None, 400),
                 ("POST", b'{"id":0}', ORIGIN, "application/json", None, 400),
