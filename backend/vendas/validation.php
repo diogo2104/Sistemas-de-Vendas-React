@@ -39,3 +39,14 @@ function sale_quantities($items): array
     ksort($totals, SORT_NUMERIC);
     return $totals;
 }
+
+// A settled or unknown receivable requires a dedicated financial reversal.
+function sale_can_reverse_receivables(array $statuses): bool
+{
+    foreach ($statuses as $status) {
+        if ($status !== 'pendente') {
+            return false;
+        }
+    }
+    return true;
+}

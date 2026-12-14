@@ -45,4 +45,10 @@ foreach ([[], null, ['not-a-list' => []], ['invalid'], [['produto_id' => 1, 'qua
     [['produto_id' => 1, 'quantidade' => 2147483647], ['produto_id' => 1, 'quantidade' => 1]]] as $items) {
     invalid(fn() => sale_quantities($items));
 }
+verify(sale_can_reverse_receivables([]), true);
+verify(sale_can_reverse_receivables(['pendente', 'pendente']), true);
+verify(sale_can_reverse_receivables(['pago']), false);
+verify(sale_can_reverse_receivables(['pendente', 'parcial']), false);
+verify(sale_can_reverse_receivables([null]), false);
+verify(sale_can_reverse_receivables(['desconhecido']), false);
 echo "Sale validation: $checks checks passed\n";

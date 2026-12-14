@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../config/http.php';
 api_request(['DELETE', 'POST']);
+require_once __DIR__ . '/validation.php';
 $dados = api_json_body();
 
 $id = api_id($dados['id'] ?? null);
@@ -25,6 +26,13 @@ try {
 
     if (!$venda) {
         throw new DomainException('Venda não encontrada.');
+    }
+
+    // Lock receivables before any stock or accounting changes.
+    $stmtReceivables = $pdo->prepare("SELECT status FROM contas_receber WHERE venda_id = :venda_id FOR UPDATE");
+    $stmtReceivables->execute([':venda_id' => $id]);
+    if (!sale_can_reverse_receivables($stmtReceivables->fetchAll(PDO::FETCH_COLUMN))) {
+        throw new DomainException('Venda com conta recebida ou situação financeira não pendente. Realize o estorno financeiro antes.');
     }
 
     $stmtItens = $pdo->prepare("SELECT * FROM itens_venda WHERE venda_id = :venda_id ORDER BY produto_id");
