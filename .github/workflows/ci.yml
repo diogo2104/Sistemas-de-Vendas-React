@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -34,12 +34,21 @@ jobs:
       - name: Validate project
         working-directory: frontend
         run: npm run build
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           coverage: none
       - name: Check PHP syntax
         run: find backend -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Verify database settings independently of PDO
+        run: php backend/tests/database_settings_test.php
       - name: Verify database configuration errors
         run: python3 backend/tests/database_config_test.py
       - name: Verify sale input and aggregate quantities
