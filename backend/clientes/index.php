@@ -1,14 +1,15 @@
 <?php
 
-header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
-header('Content-Type: application/json; charset=utf-8');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
     exit;
 }
+
+require_once __DIR__ . '/../config/http.php';
+api_request(['GET']);
 
 require_once __DIR__ . '/../config/database.php';
 
@@ -19,10 +20,6 @@ try {
     echo json_encode($clientes, JSON_UNESCAPED_UNICODE);
     exit;
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'erro' => 'Erro ao buscar clientes',
-        'detalhes' => $e->getMessage()
-    ], JSON_UNESCAPED_UNICODE);
+    api_server_error('Erro ao buscar clientes');
     exit;
 }

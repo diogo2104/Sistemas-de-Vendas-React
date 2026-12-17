@@ -1,19 +1,10 @@
 <?php
 
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/http.php';
+api_request(['DELETE', 'POST']);
+$dados = api_json_body();
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: DELETE, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-header('Content-Type: application/json; charset=utf-8');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
-$dados = json_decode(file_get_contents('php://input'), true);
-$id = $dados['id'] ?? null;
+$id = api_id($dados['id'] ?? null);
 
 if (!$id) {
     http_response_code(400);
@@ -22,6 +13,8 @@ if (!$id) {
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
+
+require_once __DIR__ . '/../config/database.php';
 
 try {
     $stmt = $pdo->prepare("DELETE FROM clientes WHERE id = :id");
@@ -32,9 +25,5 @@ try {
         'mensagem' => 'Cliente excluído com sucesso.'
     ], JSON_UNESCAPED_UNICODE);
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'erro' => 'Erro ao excluir cliente',
-        'detalhes' => $e->getMessage()
-    ], JSON_UNESCAPED_UNICODE);
+    api_server_error('Erro ao excluir cliente');
 }

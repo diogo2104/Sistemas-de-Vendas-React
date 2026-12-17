@@ -1,17 +1,18 @@
 <?php
 
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/http.php';
+api_request(['GET']);
 
-header('Access-Control-Allow-Origin: *');
-header('Content-Type: application/json; charset=utf-8');
 
-$id = $_GET['id'] ?? null;
+$id = api_id($_GET['id'] ?? null);
 
 if (!$id) {
     http_response_code(400);
     echo json_encode(['erro' => 'ID do fornecedor não informado.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
+
+require_once __DIR__ . '/../config/database.php';
 
 try {
     $stmt = $pdo->prepare("SELECT * FROM fornecedores WHERE id = :id");
@@ -28,9 +29,5 @@ try {
 
     echo json_encode($fornecedor, JSON_UNESCAPED_UNICODE);
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'erro' => 'Erro ao buscar fornecedor',
-        'detalhes' => $e->getMessage()
-    ], JSON_UNESCAPED_UNICODE);
+    api_server_error('Erro ao buscar fornecedor');
 }
