@@ -1,5 +1,11 @@
 # Sistema de Vendas — React
 
+**Resumo técnico:** Projeto de gestão comercial com React, PHP/PDO e MySQL.
+
+**Para revisão de código:** [Arquitetura](docs/architecture-overview.md) · [Segurança](SECURITY.md) · [Revisão em andamento](https://github.com/diogo2104/Sistemas-de-Vendas-React/pull/1) · [CI](https://github.com/diogo2104/Sistemas-de-Vendas-React/actions)
+
+**Validação (17/12/2026):** A revisão inclui validação de valores e configuração de banco; autenticação, integração MySQL e build completas pendentes. As alterações do PR não equivalem a uma versão homologada.
+
 Projeto de interface web para gestão comercial e acompanhamento das operações de venda.
 
 ## Interface
